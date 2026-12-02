@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Parking Kiosk</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700&family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body, button {
+      font-family: 'Poppins', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    body {
+      max-width: 680px;
+      margin: 24px auto;
+      padding: 16px;
+      background: #f8fafc;
+      color: #0f172a;
+    }
+    h2 { margin: 0 0 12px 0; }
+    .lot-bar {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .tabs {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 12px;
+      font-size: 16px;
+      font-weight: 700;
+      border: 2px solid #cbd5e1;
+      border-radius: 10px;
+      background: #fff;
+      color: #0f172a;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn.active-entry,
+    .tab-btn.active-exit {
+      background: #2563eb;
+      color: #fff;
+      border-color: #2563eb;
+    }
+    .hidden { display: none; }
+    .card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 20px;
+      margin-top: 16px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    }
+    .card h3 { margin-top: 0; }
+    .scanner-box {
+      width: 300px;
+      max-width: 100%;
+      margin: 0 auto;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .summary-box {
+      margin-top: 14px;
+      padding: 12px 14px;
+      background: #f1f5f9;
+      border-radius: 8px;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    .status-ok {
+      background: #e6ffed;
+      border: 2px solid #2ea44f;
+      color: #1a7f37;
+      padding: 16px;
+      border-radius: 10px;
+      margin-top: 14px;
+      font-size: 20px;
+      font-weight: 700;
+      text-align: center;
+    }
+    .status-wait {
+      background: #fff8c5;
+      border: 1px solid #d4a72c;
+      color: #735c0f;
+      padding: 14px;
+      border-radius: 10px;
+      margin-top: 14px;
+      font-weight: 700;
+    }
+    .status-err {
+      background: #ffebe9;
+      border: 1px solid #cf222e;
+      color: #cf222e;
+      padding: 14px;
+      border-radius: 10px;
+      margin-top: 14px;
+      font-weight: 700;
+    }
+    .recent-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 14px;
+      margin-top: 16px;
+      font-size: 13px;
+    }
+    .recent-title {
+      font-weight: 700;
+      font-size: 14px;
+      margin-bottom: 10px;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .recent-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .recent-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      gap: 12px;
+    }
+    .recent-left {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .recent-user {
+      font-weight: 700;
+      font-size: 14px;
+      color: #0f172a;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .recent-sub {
+      font-size: 12px;
+      color: #64748b;
+    }
+    .recent-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+      white-space: nowrap;
+      font-size: 12px;
+    }
+    .recent-time {
+      color: #475569;
+      font-size: 11px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge-ok {
+      background: #dcfce7;
+      color: #166534;
+    }
+    .badge-wait {
+      background: #fef9c3;
+      color: #854d0e;
+    }
+    .badge-info {
+      background: #dbeafe;
+      color: #1e40af;
+    }
+    .badge-muted {
+      background: #f1f5f9;
+      color: #475569;
+    }
+  </style>
+</head>
+<body>
+  <h2>ระบบจัดการที่จอดรถ (Parking Kiosk)</h2>
+  <div id="lot-summary" class="lot-bar">กำลังโหลดข้อมูลที่จอดรถ...</div>
+
+  <div class="tabs">
+    <button id="btn-tab-entry" class="tab-btn active-entry" onclick="switchMode('entry')">ตู้ขาเข้า (Entry)</button>
+    <button id="btn-tab-exit" class="tab-btn" onclick="switchMode('exit')">ตู้ขาออก (Exit)</button>
+  </div>
+
+  <!-- โหมดขาเข้า -->
+  <div id="panel-entry" class="card">
+    <h3>สแกนเข้าจอด (Entry)</h3>
+    <div id="reader-entry" class="scanner-box"></div>
+    <div id="entry-result"></div>
+
+    <div class="recent-box">
+      <div class="recent-title">รายการเข้าล่าสุด (5 รายการ)</div>
+      <ul id="recent-entries-list" class="recent-list">
+        <li class="recent-item"><span class="recent-sub">กำลังโหลดรายการเข้า...</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- โหมดขาออก -->
+  <div id="panel-exit" class="card hidden">
+    <h3>สแกนออก & ชำระเงิน (Exit)</h3>
+    <div id="reader-exit" class="scanner-box"></div>
+    <div id="exit-summary"></div>
+    <div id="exit-banner"></div>
+
+    <div class="recent-box">
+      <div class="recent-title">รายการออกล่าสุด (5 รายการ)</div>
+      <ul id="recent-exits-list" class="recent-list">
+        <li class="recent-item"><span class="recent-sub">กำลังโหลดรายการออก...</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, doc, getDoc, updateDoc, onSnapshot, runTransaction,
+      serverTimestamp, collection, query, orderBy, limit
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCQi9waCvbNEqqDol_G8ITY2OPlCgesRoA",
+      authDomain: "parking-89a52.firebaseapp.com",
+      projectId: "parking-89a52",
+      storageBucket: "parking-89a52.firebasestorage.app",
+      messagingSenderId: "138772711814",
+      appId: "1:138772711814:web:a619887e5ca30037f54407",
+      measurementId: "G-0RZ99XTMC6"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const lotRef = doc(db, "parking_lots", "main_lot");
+
+    let currentMode = "entry";
+    let html5QrCode = null;
+    let unsubscribeExit = null;
+    let spotReleasedLocal = false;
+    const userNameCache = new Map();
+
+    // ดึง username จาก reservation หรือคอลเลกชัน users
+    async function resolveUsername(record) {
+      if (record?.username && String(record.username).trim()) {
+        return String(record.username).trim();
+      }
+
+      const uid = record?.user_id;
+      if (!uid || uid === "walkin") {
+        return "Walk-in";
+      }
+
+      if (userNameCache.has(uid)) {
+        return userNameCache.get(uid);
+      }
+
+      try {
+        const userSnap = await getDoc(doc(db, "users", uid));
+        if (userSnap.exists()) {
+          const u = userSnap.data() || {};
+          const name = u.username || u.name || uid.slice(0, 8);
+          userNameCache.set(uid, name);
+          return name;
+        }
+      } catch (e) {
+        console.warn("ดึงชื่อผู้ใช้ไม่สำเร็จ:", e);
+      }
+
+      const fallback = uid.slice(0, 8);
+      userNameCache.set(uid, fallback);
+      return fallback;
+    }
+
+    function getStatusBadge(status) {
+      const s = status || "-";
+      if (["complete", "completed", "paid"].includes(s)) {
+        return `<span class="badge badge-ok">${s}</span>`;
+      }
+      if (["awaiting_payment", "checkout_pending"].includes(s)) {
+        return `<span class="badge badge-wait">${s}</span>`;
+      }
+      if (["checked_in"].includes(s)) {
+        return `<span class="badge badge-info">${s}</span>`;
+      }
+      return `<span class="badge badge-muted">${s}</span>`;
+    }
+
+    // 1. ฟังจำนวนที่จอดว่างแบบเรียลไทม์
+    onSnapshot(lotRef, (snap) => {
+      const d = snap.data() || {};
+      const total = d.total_spots ?? 500;
+      const available = d.available_spots ?? 0;
+      const pending = d.reserved_pending_count ?? 0;
+      const occupied = d.occupied_count ?? 0;
+
+      document.getElementById("lot-summary").innerHTML = `
+        <strong>ที่ว่าง:</strong> ${available} / ${total}
+        &nbsp;|&nbsp; <strong>รอเข้า:</strong> ${pending}
+        &nbsp;|&nbsp; <strong>กำลังจอด:</strong> ${occupied}
+      `;
+    });
+
+    // 1.1 ฟังรายการเข้าล่าสุด 5 รายการ (แสดงเฉพาะในหน้าตู้ขาเข้า)
+    function watchRecentEntries() {
+      const listEl = document.getElementById("recent-entries-list");
+      const q = query(
+        collection(db, "reservations"),
+        orderBy("checked_in_at", "desc"),
+        limit(5)
+      );
+
+      onSnapshot(q, async (snapshot) => {
+        const rawEntries = snapshot.docs
+          .map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }))
+          .filter((item) => item.checked_in_at && typeof item.checked_in_at.toDate === "function");
+
+        if (rawEntries.length === 0) {
+          listEl.innerHTML = `<li class="recent-item"><span class="recent-sub">ยังไม่มีรายการเข้าจอด</span></li>`;
+          return;
+        }
+
+        const entries = await Promise.all(
+          rawEntries.map(async (item) => ({
+            ...item,
+            displayName: await resolveUsername(item)
+          }))
+        );
+
+        listEl.innerHTML = entries.map((item) => {
+          const checkInTime = item.checked_in_at.toDate().toLocaleTimeString("th-TH");
+          const bookingType = item.booking_type || "ทั่วไป";
+
+          return `
+            <li class="recent-item">
+              <div class="recent-left">
+                <span class="recent-user">${item.displayName}</span>
+                <span class="recent-sub">ประเภท: ${bookingType}</span>
+              </div>
+              <div class="recent-right">
+                ${getStatusBadge(item.status)}
+                <span class="recent-time">${checkInTime}</span>
+              </div>
+            </li>
+          `;
+        }).join("");
+      }, (err) => {
+        console.error("โหลดรายการเข้าไม่สำเร็จ:", err);
+        listEl.innerHTML = `<li class="recent-item"><span class="recent-sub">โหลดรายการเข้าไม่สำเร็จ</span></li>`;
+      });
+    }
+
+    // 1.2 ฟังรายการออกล่าสุด 5 รายการ (แสดงเฉพาะในหน้าตู้ขาออก)
+    function watchRecentExits() {
+      const listEl = document.getElementById("recent-exits-list");
+      const q = query(
+        collection(db, "reservations"),
+        orderBy("checked_out_at", "desc"),
+        limit(5)
+      );
+
+      onSnapshot(q, async (snapshot) => {
+        const rawExits = snapshot.docs
+          .map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }))
+          .filter((item) => item.checked_out_at && typeof item.checked_out_at.toDate === "function");
+
+        if (rawExits.length === 0) {
+          listEl.innerHTML = `<li class="recent-item"><span class="recent-sub">ยังไม่มีรายการออก</span></li>`;
+          return;
+        }
+
+        const exits = await Promise.all(
+          rawExits.map(async (item) => ({
+            ...item,
+            displayName: await resolveUsername(item)
+          }))
+        );
+
+        listEl.innerHTML = exits.map((item) => {
+          const checkOutTime = item.checked_out_at.toDate().toLocaleTimeString("th-TH");
+          const feeText = typeof item.fee === "number" ? `${item.fee} ฿` : "-";
+
+          return `
+            <li class="recent-item">
+              <div class="recent-left">
+                <span class="recent-user">${item.displayName}</span>
+                <span class="recent-sub">ค่าจอด: ${feeText}</span>
+              </div>
+              <div class="recent-right">
+                ${getStatusBadge(item.status)}
+                <span class="recent-time">${checkOutTime}</span>
+              </div>
+            </li>
+          `;
+        }).join("");
+      }, (err) => {
+        console.error("โหลดรายการออกไม่สำเร็จ:", err);
+        listEl.innerHTML = `<li class="recent-item"><span class="recent-sub">โหลดรายการออกไม่สำเร็จ</span></li>`;
+      });
+    }
+
+    // 2. สลับโหมดขาเข้า / ขาออก + ย้ายกล้องสแกน QR
+    window.switchMode = async (mode) => {
+      currentMode = mode;
+      const isEntry = mode === "entry";
+
+      document.getElementById("panel-entry").classList.toggle("hidden", !isEntry);
+      document.getElementById("panel-exit").classList.toggle("hidden", isEntry);
+
+      document.getElementById("btn-tab-entry").className = isEntry ? "tab-btn active-entry" : "tab-btn";
+      document.getElementById("btn-tab-exit").className = !isEntry ? "tab-btn active-exit" : "tab-btn";
+
+      await startScanner(isEntry ? "reader-entry" : "reader-exit");
+    };
+
+    async function startScanner(elementId) {
+      try {
+        if (html5QrCode) {
+          if (html5QrCode.isScanning) {
+            await html5QrCode.stop();
+          }
+          html5QrCode.clear();
+        }
+        html5QrCode = new Html5Qrcode(elementId);
+        await html5QrCode.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: 220 },
+          (decodedText) => {
+            if (currentMode === "entry") {
+              window.handleEntry(decodedText);
+            } else {
+              window.handleExit(decodedText);
+            }
+          }
+        );
+      } catch (e) {
+        console.warn("ไม่สามารถเปิดกล้องได้:", e);
+      }
+    }
+
+    // 3. ฟังก์ชันขาเข้า (รองรับ Booking, Walk-in จากแอป, และ Walk-in ทั่วไป)
+    window.handleEntry = async (scannedValue) => {
+      const raw = (typeof scannedValue === "string" ? scannedValue : "").trim();
+      const resultEl = document.getElementById("entry-result");
+
+      if (!raw) {
+        resultEl.className = "status-err";
+        resultEl.innerText = "ไม่พบรหัสจาก QR Code";
+        return;
+      }
+
+      if (raw.startsWith("EXIT:")) {
+        resultEl.className = "status-err";
+        resultEl.innerText = "ผิดพลาด: ไม่สามารถนำ QR ขาออกมาสแกนเข้าได้";
+        return;
+      }
+
+      const id = raw;
+      const resRef = doc(db, "reservations", id);
+
+      try {
+        await runTransaction(db, async (tx) => {
+          const lotSnap = await tx.get(lotRef);
+          const resSnap = await tx.get(resRef);
+
+          const lotData = lotSnap.data() || {};
+          const available = lotData.available_spots ?? 0;
+          const pending = lotData.reserved_pending_count ?? 0;
+          const occupied = lotData.occupied_count ?? 0;
+
+          if (resSnap.exists()) {
+            const resData = resSnap.data();
+            const status = resData.status || "";
+
+            if (status === "walkin_pending") {
+              if (available <= 0) throw new Error("ที่จอดรถเต็มแล้ว ไม่สามารถเข้าจอดได้");
+
+              tx.update(lotRef, {
+                available_spots: available - 1,
+                occupied_count: occupied + 1,
+                updated_at: serverTimestamp()
+              });
+
+              tx.update(resRef, {
+                status: "checked_in",
+                spot_deducted: true,
+                checked_in_at: serverTimestamp()
+              });
+            } else if (status === "reserved_pending") {
+              if (resData.expires_at && new Date() > resData.expires_at.toDate()) {
+                throw new Error("เกินเวลา 5 นาทีแล้ว");
+              }
+
+              tx.update(lotRef, {
+                reserved_pending_count: Math.max(0, pending - 1),
+                occupied_count: occupied + 1,
+                updated_at: serverTimestamp()
+              });
+
+              tx.update(resRef, {
+                status: "checked_in",
+                checked_in_at: serverTimestamp()
+              });
+            } else if (status === "expired") {
+              throw new Error("เกินเวลา 5 นาที ระบบได้คืนคิวไปแล้ว");
+            } else if (status === "cancelled") {
+              throw new Error("รายการจองนี้ถูกยกเลิกไปแล้ว");
+            } else {
+              throw new Error("QR นี้ถูกใช้งานไปแล้ว");
+            }
+          } else {
+            if (available <= 0) throw new Error("ที่จอดรถเต็มแล้ว ไม่สามารถเข้าจอดได้");
+
+            tx.update(lotRef, {
+              available_spots: available - 1,
+              occupied_count: occupied + 1,
+              updated_at: serverTimestamp()
+            });
+
+            tx.set(resRef, {
+              reservation_id: id,
+              user_id: "walkin",
+              booking_type: "walkin",
+              status: "checked_in",
+              qr_code: id,
+              checked_in_at: serverTimestamp()
+            }, { merge: true });
+          }
+        });
+
+        resultEl.className = "status-ok";
+        resultEl.innerText = "สแกนเข้าสำเร็จ — เปิดไม้กั้นขาเข้า";
+      } catch (err) {
+        resultEl.className = "status-err";
+        resultEl.innerText = `ผิดพลาด: ${err.message}`;
+      }
+    };
+
+    // 4. คำนวณค่าจอด: ไม่เกิน 1 นาทีแรกฟรี หลังจากนั้นนาทีละ 20 บาท
+    function calculateFee(checkInDate, checkOutDate) {
+      const seconds = Math.max(0, Math.floor((checkOutDate - checkInDate) / 1000));
+      const minutes = Math.max(1, Math.floor((seconds + 59) / 60));
+      const freeMinutes = 1;
+      const fee = minutes <= freeMinutes ? 0 : (minutes - freeMinutes) * 20;
+      return { minutes, fee };
+    }
+
+    // 5. ฟังผลชำระเงินบนแอป -> ขึ้น "จ่ายสำเร็จ — เปิดไม้กั้น" + คืนที่จอด +1
+    function watchPaymentAndBarrier(id) {
+      if (unsubscribeExit) unsubscribeExit();
+      spotReleasedLocal = false;
+
+      const resRef = doc(db, "reservations", id);
+      const banner = document.getElementById("exit-banner");
+
+      unsubscribeExit = onSnapshot(resRef, async (snap) => {
+        const d = snap.data();
+        if (!d) return;
+
+        if (d.status === "complete" || d.payment_status === "paid" || d.status === "paid" || d.status === "completed") {
+          banner.className = "status-ok";
+          banner.innerText = "จ่ายสำเร็จ — เปิดไม้กั้น";
+
+          if (!spotReleasedLocal && !d.spot_released) {
+            spotReleasedLocal = true;
+            try {
+              await runTransaction(db, async (tx) => {
+                const lotSnap = await tx.get(lotRef);
+                const latestRes = await tx.get(resRef);
+                if (!latestRes.exists() || latestRes.data().spot_released) return;
+
+                const lotData = lotSnap.data() || {};
+                tx.update(lotRef, {
+                  available_spots: (lotData.available_spots ?? 0) + 1,
+                  occupied_count: Math.max(0, (lotData.occupied_count ?? 0) - 1),
+                  updated_at: serverTimestamp()
+                });
+
+                tx.update(resRef, {
+                  spot_released: true,
+                  status: "complete"
+                });
+              });
+            } catch (e) {
+              console.error(e);
+            }
+          }
+        } else {
+          banner.className = "status-wait";
+          banner.innerText = `รอชำระเงินบนแอป... (สถานะ: ${d.status || "-"})`;
+        }
+      });
+    }
+
+    // 6. ฟังก์ชันขาออก (รับเฉพาะ QR ขาออกที่ขึ้นต้นด้วย EXIT: และสถานะต้องเป็น checkout_pending)
+    window.handleExit = async (scannedValue) => {
+      const raw = (typeof scannedValue === "string" ? scannedValue : "").trim();
+      const summaryEl = document.getElementById("exit-summary");
+      const banner = document.getElementById("exit-banner");
+
+      if (!raw) {
+        banner.className = "status-err";
+        banner.innerText = "ไม่พบรหัสจาก QR Code";
+        return;
+      }
+
+      if (!raw.startsWith("EXIT:")) {
+        summaryEl.className = "";
+        summaryEl.innerHTML = "";
+        banner.className = "status-err";
+        banner.innerText = "ผิดพลาด: นี่ไม่ใช่ QR Code ขาออก";
+        return;
+      }
+
+      const id = raw.slice(5).trim();
+      if (!id) {
+        summaryEl.className = "";
+        summaryEl.innerHTML = "";
+        banner.className = "status-err";
+        banner.innerText = "ผิดพลาด: รหัสการจองใน QR ขาออกไม่ถูกต้อง";
+        return;
+      }
+
+      const resRef = doc(db, "reservations", id);
+
+      try {
+        const snap = await getDoc(resRef);
+        if (!snap.exists()) throw new Error("ไม่พบรายการจอดนี้");
+
+        const data = snap.data();
+        const currentStatus = data.status || "";
+
+        if (currentStatus !== "checkout_pending") {
+          if (currentStatus === "checked_in") {
+            throw new Error("กรุณากดปุ่ม Checkout ในแอปพลิเคชันก่อนสแกนออก");
+          }
+          if (["reserved_pending", "walkin_pending"].includes(currentStatus)) {
+            throw new Error("รายการนี้ยังไม่ได้สแกนขาเข้า กรุณาสแกนที่ตู้ขาเข้าก่อน");
+          }
+          if (["awaiting_payment", "paid", "completed", "complete"].includes(currentStatus)) {
+            throw new Error("รายการนี้ทำรายการขาออกไปแล้ว");
+          }
+          throw new Error(`ไม่สามารถทำรายการขาออกได้ (สถานะปัจจุบัน: ${currentStatus || "ไม่ระบุ"})`);
+        }
+
+        if (!data.checked_in_at) {
+          throw new Error("ไม่พบเวลาเข้าจอด กรุณาตรวจสอบการสแกนขาเข้า");
+        }
+
+        const checkIn = data.checked_in_at.toDate();
+        const checkOut = new Date();
+        const { minutes, fee } = calculateFee(checkIn, checkOut);
+
+        await updateDoc(resRef, {
+          status: "awaiting_payment",
+          checked_out_at: serverTimestamp(),
+          duration_minutes: minutes,
+          fee: fee
+        });
+
+        const displayName = await resolveUsername(data);
+
+        summaryEl.className = "summary-box";
+        summaryEl.innerHTML = `
+          <div><strong>ผู้ใช้งาน:</strong> ${displayName}</div>
+          <div style="font-size:12px;color:#64748b;"><strong>Reservation ID:</strong> ${id}</div>
+          <div><strong>เวลาเข้า:</strong> ${checkIn.toLocaleTimeString("th-TH")}</div>
+          <div><strong>เวลาออก:</strong> ${checkOut.toLocaleTimeString("th-TH")}</div>
+          <div><strong>ระยะเวลา:</strong> ${minutes} นาที &nbsp;|&nbsp; <strong>ค่าธรรมเนียม:</strong> ${fee} บาท</div>
+        `;
+
+        watchPaymentAndBarrier(id);
+      } catch (err) {
+        summaryEl.className = "";
+        summaryEl.innerHTML = "";
+        banner.className = "status-err";
+        banner.innerText = `ผิดพลาด: ${err.message}`;
+      }
+    };
+
+    // เริ่มต้นฟังรายการเข้า-ออกล่าสุดและเปิดโหมดขาเข้า
+    watchRecentEntries();
+    watchRecentExits();
+    startScanner("reader-entry");
+  </script>
+</body>
+</html>
