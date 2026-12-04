@@ -36,8 +36,8 @@
     }
     .tab-btn {
       flex: 1;
-      padding: 12px;
-      font-size: 16px;
+      padding: 12px 8px;
+      font-size: 15px;
       font-weight: 700;
       border: 2px solid #cbd5e1;
       border-radius: 10px;
@@ -47,7 +47,8 @@
       transition: all 0.15s ease;
     }
     .tab-btn.active-entry,
-    .tab-btn.active-exit {
+    .tab-btn.active-exit,
+    .tab-btn.active-auth {
       background: #2563eb;
       color: #fff;
       border-color: #2563eb;
@@ -76,6 +77,51 @@
       border-radius: 8px;
       font-size: 14px;
       line-height: 1.6;
+    }
+    .auth-header-box {
+      margin-top: 14px;
+      padding: 12px 14px;
+      background: #f1f5f9;
+      border-radius: 10px;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    .auth-boxes {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    @media (max-width: 520px) {
+      .auth-boxes {
+        grid-template-columns: 1fr;
+      }
+    }
+    .auth-time-box {
+      padding: 14px;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+      background: #fff;
+    }
+    .auth-time-box.login-box {
+      border-left: 4px solid #16a34a;
+      background: #f0fdf4;
+    }
+    .auth-time-box.logout-box {
+      border-left: 4px solid #d97706;
+      background: #fffbeb;
+    }
+    .auth-box-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #475569;
+      margin-bottom: 6px;
+    }
+    .auth-box-value {
+      font-size: 15px;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.4;
     }
     .status-ok {
       background: #e6ffed;
@@ -203,6 +249,7 @@
   <div class="tabs">
     <button id="btn-tab-entry" class="tab-btn active-entry" onclick="switchMode('entry')">ตู้ขาเข้า (Entry)</button>
     <button id="btn-tab-exit" class="tab-btn" onclick="switchMode('exit')">ตู้ขาออก (Exit)</button>
+    <button id="btn-tab-auth" class="tab-btn" onclick="switchMode('auth')">ประวัติ Login/Logout</button>
   </div>
 
   <!-- โหมดขาเข้า -->
@@ -231,6 +278,26 @@
       <ul id="recent-exits-list" class="recent-list">
         <li class="recent-item"><span class="recent-sub">กำลังโหลดรายการออก...</span></li>
       </ul>
+    </div>
+  </div>
+
+  <!-- โหมดดูประวัติ Login / Logout ด้วย user_id -->
+  <div id="panel-auth" class="card hidden">
+    <h3>สแกน QR ดูประวัติ Login / Logout</h3>
+    <div id="reader-auth" class="scanner-box"></div>
+    <div id="auth-status"></div>
+    <div id="auth-user-info" class="hidden">
+      <div id="auth-user-header" class="auth-header-box"></div>
+      <div class="auth-boxes">
+        <div class="auth-time-box login-box">
+          <div class="auth-box-title">เวลา Login ล่าสุด (last_login_at)</div>
+          <div id="auth-last-login" class="auth-box-value">-</div>
+        </div>
+        <div class="auth-time-box logout-box">
+          <div class="auth-box-title">เวลา Logout ล่าสุด (last_logout_at)</div>
+          <div id="auth-last-logout" class="auth-box-value">-</div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -305,6 +372,22 @@
         return `<span class="badge badge-info">${s}</span>`;
       }
       return `<span class="badge badge-muted">${s}</span>`;
+    }
+
+    function formatFirestoreTimestamp(ts) {
+      if (!ts) return "ยังไม่มีข้อมูล";
+      if (typeof ts.toDate === "function") {
+        return ts.toDate().toLocaleString("th-TH");
+      }
+      const d = new Date(ts);
+      return Number.isNaN(d.getTime()) ? "ยังไม่มีข้อมูล" : d.toLocaleString("th-TH");
+    }
+
+    function setExitBanner(className, text) {
+      const banner = document.getElementById("exit-banner");
+      if (!banner) return;
+      banner.className = className;
+      banner.innerText = text;
     }
 
     // 1. ฟังจำนวนที่จอดว่างแบบเรียลไทม์
@@ -420,18 +503,23 @@
       });
     }
 
-    // 2. สลับโหมดขาเข้า / ขาออก + ย้ายกล้องสแกน QR
+    // 2. สลับโหมดขาเข้า / ขาออก / ประวัติ Login-Logout + ย้ายกล้องสแกน QR
     window.switchMode = async (mode) => {
       currentMode = mode;
       const isEntry = mode === "entry";
+      const isExit = mode === "exit";
+      const isAuth = mode === "auth";
 
       document.getElementById("panel-entry").classList.toggle("hidden", !isEntry);
-      document.getElementById("panel-exit").classList.toggle("hidden", isEntry);
+      document.getElementById("panel-exit").classList.toggle("hidden", !isExit);
+      document.getElementById("panel-auth").classList.toggle("hidden", !isAuth);
 
       document.getElementById("btn-tab-entry").className = isEntry ? "tab-btn active-entry" : "tab-btn";
-      document.getElementById("btn-tab-exit").className = !isEntry ? "tab-btn active-exit" : "tab-btn";
+      document.getElementById("btn-tab-exit").className = isExit ? "tab-btn active-exit" : "tab-btn";
+      document.getElementById("btn-tab-auth").className = isAuth ? "tab-btn active-auth" : "tab-btn";
 
-      await startScanner(isEntry ? "reader-entry" : "reader-exit");
+      const readerId = isEntry ? "reader-entry" : (isExit ? "reader-exit" : "reader-auth");
+      await startScanner(readerId);
     };
 
     async function startScanner(elementId) {
@@ -447,10 +535,21 @@
           { facingMode: "environment" },
           { fps: 10, qrbox: 220 },
           (decodedText) => {
+            const text = (decodedText || "").trim();
+            if (text.toUpperCase().startsWith("USER:") || text.toUpperCase().startsWith("AUTH:")) {
+              if (currentMode !== "auth") {
+                window.switchMode("auth");
+              }
+              window.handleAuthHistory(text);
+              return;
+            }
+
             if (currentMode === "entry") {
-              window.handleEntry(decodedText);
+              window.handleEntry(text);
+            } else if (currentMode === "exit") {
+              window.handleExit(text);
             } else {
-              window.handleExit(decodedText);
+              window.handleAuthHistory(text);
             }
           }
         );
@@ -470,7 +569,7 @@
         return;
       }
 
-      if (raw.startsWith("EXIT:")) {
+      if (raw.toUpperCase().startsWith("EXIT:")) {
         resultEl.className = "status-err";
         resultEl.innerText = "ผิดพลาด: ไม่สามารถนำ QR ขาออกมาสแกนเข้าได้";
         return;
@@ -572,15 +671,13 @@
       spotReleasedLocal = false;
 
       const resRef = doc(db, "reservations", id);
-      const banner = document.getElementById("exit-banner");
 
       unsubscribeExit = onSnapshot(resRef, async (snap) => {
         const d = snap.data();
         if (!d) return;
 
         if (d.status === "complete" || d.payment_status === "paid" || d.status === "paid" || d.status === "completed") {
-          banner.className = "status-ok";
-          banner.innerText = "จ่ายสำเร็จ — เปิดไม้กั้น";
+          setExitBanner("status-ok", "จ่ายสำเร็จ — เปิดไม้กั้น");
 
           if (!spotReleasedLocal && !d.spot_released) {
             spotReleasedLocal = true;
@@ -607,8 +704,7 @@
             }
           }
         } else {
-          banner.className = "status-wait";
-          banner.innerText = `รอชำระเงินบนแอป... (สถานะ: ${d.status || "-"})`;
+          setExitBanner("status-wait", `รอชำระเงินบนแอป... (สถานะ: ${d.status || "-"})`);
         }
       });
     }
@@ -617,28 +713,28 @@
     window.handleExit = async (scannedValue) => {
       const raw = (typeof scannedValue === "string" ? scannedValue : "").trim();
       const summaryEl = document.getElementById("exit-summary");
-      const banner = document.getElementById("exit-banner");
 
       if (!raw) {
-        banner.className = "status-err";
-        banner.innerText = "ไม่พบรหัสจาก QR Code";
+        setExitBanner("status-err", "ไม่พบรหัสจาก QR Code");
         return;
       }
 
-      if (!raw.startsWith("EXIT:")) {
-        summaryEl.className = "";
-        summaryEl.innerHTML = "";
-        banner.className = "status-err";
-        banner.innerText = "ผิดพลาด: นี่ไม่ใช่ QR Code ขาออก";
+      if (!raw.toUpperCase().startsWith("EXIT:")) {
+        if (summaryEl) {
+          summaryEl.className = "";
+          summaryEl.innerHTML = "";
+        }
+        setExitBanner("status-err", "ผิดพลาด: นี่ไม่ใช่ QR Code ขาออก");
         return;
       }
 
       const id = raw.slice(5).trim();
       if (!id) {
-        summaryEl.className = "";
-        summaryEl.innerHTML = "";
-        banner.className = "status-err";
-        banner.innerText = "ผิดพลาด: รหัสการจองใน QR ขาออกไม่ถูกต้อง";
+        if (summaryEl) {
+          summaryEl.className = "";
+          summaryEl.innerHTML = "";
+        }
+        setExitBanner("status-err", "ผิดพลาด: รหัสการจองใน QR ขาออกไม่ถูกต้อง");
         return;
       }
 
@@ -681,21 +777,87 @@
 
         const displayName = await resolveUsername(data);
 
-        summaryEl.className = "summary-box";
-        summaryEl.innerHTML = `
-          <div><strong>ผู้ใช้งาน:</strong> ${displayName}</div>
-          <div style="font-size:12px;color:#64748b;"><strong>Reservation ID:</strong> ${id}</div>
-          <div><strong>เวลาเข้า:</strong> ${checkIn.toLocaleTimeString("th-TH")}</div>
-          <div><strong>เวลาออก:</strong> ${checkOut.toLocaleTimeString("th-TH")}</div>
-          <div><strong>ระยะเวลา:</strong> ${minutes} นาที &nbsp;|&nbsp; <strong>ค่าธรรมเนียม:</strong> ${fee} บาท</div>
-        `;
+        if (summaryEl) {
+          summaryEl.className = "summary-box";
+          summaryEl.innerHTML = `
+            <div><strong>ผู้ใช้งาน:</strong> ${displayName}</div>
+            <div style="font-size:12px;color:#64748b;"><strong>Reservation ID:</strong> ${id}</div>
+            <div><strong>เวลาเข้า:</strong> ${checkIn.toLocaleTimeString("th-TH")}</div>
+            <div><strong>เวลาออก:</strong> ${checkOut.toLocaleTimeString("th-TH")}</div>
+            <div><strong>ระยะเวลา:</strong> ${minutes} นาที &nbsp;|&nbsp; <strong>ค่าธรรมเนียม:</strong> ${fee} บาท</div>
+          `;
+        }
 
         watchPaymentAndBarrier(id);
       } catch (err) {
-        summaryEl.className = "";
-        summaryEl.innerHTML = "";
-        banner.className = "status-err";
-        banner.innerText = `ผิดพลาด: ${err.message}`;
+        if (summaryEl) {
+          summaryEl.className = "";
+          summaryEl.innerHTML = "";
+        }
+        setExitBanner("status-err", `ผิดพลาด: ${err.message}`);
+      }
+    };
+
+    // 7. สแกน QR user_id เพื่อดู username, user_id และแยกกล่อง last_login_at / last_logout_at
+    window.handleAuthHistory = async (scannedValue) => {
+      const raw = (typeof scannedValue === "string" ? scannedValue : "").trim();
+      const statusEl = document.getElementById("auth-status");
+      const infoBox = document.getElementById("auth-user-info");
+      const headerEl = document.getElementById("auth-user-header");
+      const loginEl = document.getElementById("auth-last-login");
+      const logoutEl = document.getElementById("auth-last-logout");
+
+      statusEl.className = "";
+      statusEl.innerText = "";
+
+      if (!raw) {
+        infoBox.classList.add("hidden");
+        statusEl.className = "status-err";
+        statusEl.innerText = "ไม่พบรหัส user_id จาก QR Code";
+        return;
+      }
+
+      const upper = raw.toUpperCase();
+      const userId = (upper.startsWith("USER:") || upper.startsWith("AUTH:"))
+        ? raw.slice(5).trim()
+        : raw;
+
+      if (!userId) {
+        infoBox.classList.add("hidden");
+        statusEl.className = "status-err";
+        statusEl.innerText = "รหัส user_id ใน QR Code ไม่ถูกต้อง";
+        return;
+      }
+
+      try {
+        const userSnap = await getDoc(doc(db, "users", userId));
+        if (!userSnap.exists()) {
+          infoBox.classList.add("hidden");
+          statusEl.className = "status-err";
+          statusEl.innerText = `ไม่พบบัญชีผู้ใช้สำหรับ User ID: ${userId}`;
+          return;
+        }
+
+        const u = userSnap.data() || {};
+        const username = u.username || u.name || "-";
+        const resolvedUid = u.user_id || userId;
+        const lastLoginText = formatFirestoreTimestamp(u.last_login_at);
+        const lastLogoutText = formatFirestoreTimestamp(u.last_logout_at);
+
+        headerEl.innerHTML = `
+          <div><strong>Username:</strong> ${username}</div>
+          <div><strong>User ID:</strong> ${resolvedUid}</div>
+        `;
+        loginEl.innerText = lastLoginText;
+        logoutEl.innerText = lastLogoutText;
+        infoBox.classList.remove("hidden");
+
+        statusEl.className = "status-ok";
+        statusEl.innerText = "ดึงข้อมูลประวัติสำเร็จ";
+      } catch (err) {
+        infoBox.classList.add("hidden");
+        statusEl.className = "status-err";
+        statusEl.innerText = `ผิดพลาด: ${err.message}`;
       }
     };
 
